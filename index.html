@@ -1,1 +1,52 @@
-<!doctype html><html lang="it"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><meta name="robots" content="noindex,nofollow"><title>Bau Natale · TEST</title><style>body{margin:0;display:grid;place-items:center;min-height:100svh;background:#07493f;color:ivory;text-align:center;font:20px Georgia}a{color:#ffe0a2}</style><main><h1>Bau Natale · TEST</h1><a href="https://bau-test.85-121-124-14.sslip.io/">Apri il gioco</a></main><script>location.replace(document.querySelector('a').href+(location.search==='?debug'?'?debug':'')+(/^#(osm|classica|samone|colli)$/.test(location.hash)?location.hash:''))</script></html>
+<!doctype html><html lang="it"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><meta name="robots" content="noindex,nofollow"><title>Bau Natale · TEST</title><style>body{margin:0;display:grid;place-items:center;min-height:100svh;background:#07493f;color:ivory;text-align:center;font:20px Georgia}a{color:#ffe0a2}</style><main><h1>Bau Natale · TEST</h1><a href="https://bau-test.85-121-124-14.sslip.io/">Apri il gioco</a></main><script>
+(async()=>{
+ const target=document.querySelector('a').href
+ const mode=/^#(osm|classica|samone|colli)$/.test(location.hash)?location.hash:''
+ const request=/^#read=([a-f0-9]{64})$/.exec(location.hash)
+ if(!request)return location.replace(target+(['?debug','?recupera'].includes(location.search)?location.search:'')+mode)
+ history.replaceState(null,'','./')
+ const prefix='stage.'
+ try{
+  const rows={}
+  let db
+  try{
+   db=await new Promise((ok,no)=>{
+    const q=indexedDB.open(prefix+'bau.local.v1',1)
+    q.onupgradeneeded=()=>q.result.createObjectStore('sessions')
+    q.onerror=q.onblocked=no
+    q.onsuccess=()=>ok(q.result)
+    setTimeout(no,2500)
+   })
+  }catch{}
+  for(const id of ['bau3','bau4','bau5','bau6']){
+   let copies=['main','copy','previous','older','oldest'].map(k=>localStorage.getItem(prefix+id+'.'+k))
+   if(db)try{
+    const archive=await new Promise((ok,no)=>{
+     const q=db.transaction('sessions').objectStore('sessions').get(id)
+     q.onsuccess=()=>ok(q.result);q.onerror=no
+    })
+    if(Array.isArray(archive))copies.push(...archive)
+   }catch{}
+   const valid=[]
+   for(const raw of new Set(copies))try{
+    const {json,hash}=JSON.parse(raw)
+    let h=2166136261
+    for(let i=0;i<json.length;i++)h=Math.imul(h^json.charCodeAt(i),16777619)
+    const v=JSON.parse(json)
+    if((h>>>0)===hash&&v.version===3&&(!v.campaign||v.campaign===id)&&Number.isSafeInteger(v.rev)&&v.tiles?.length===49)valid.push({raw,rev:v.rev})
+   }catch{}
+   if(valid.length)rows[id]=valid.sort((a,b)=>b.rev-a.rev).slice(0,2).map(x=>x.raw)
+  }
+  db?.close()
+  const key=await crypto.subtle.importKey('raw',Uint8Array.from(request[1].match(/../g),s=>parseInt(s,16)),'AES-GCM',false,['encrypt'])
+  const iv=crypto.getRandomValues(new Uint8Array(12))
+  let bytes=new TextEncoder().encode(JSON.stringify({site:'bau-test',rows}))
+  if(window.CompressionStream)bytes=await new Response(new Blob([bytes]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer()
+  const encrypted=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},key,bytes))
+  if(encrypted.length>1100000)throw Error()
+  let s=String.fromCharCode(...iv)
+  for(let i=0;i<encrypted.length;i+=8192)s+=String.fromCharCode(...encrypted.slice(i,i+8192))
+  location.replace(target+'#return='+btoa(s))
+ }catch{location.replace(target+'#return=error')}
+})()
+</script></html>
