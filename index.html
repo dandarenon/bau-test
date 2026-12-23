@@ -1,9 +1,23 @@
 <!doctype html><html lang="it"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><meta name="robots" content="noindex,nofollow"><title>Bau Natale · TEST</title><style>body{margin:0;display:grid;place-items:center;min-height:100svh;background:#07493f;color:ivory;text-align:center;font:20px Georgia}a{color:#ffe0a2}</style><main><h1>Bau Natale · TEST</h1><a href="https://bau-test.85-121-124-14.sslip.io/">Apri il gioco</a></main><script>
-(async()=>{
+function recoveryPopup(){
+ const box=document.createElement('dialog')
+ box.style.cssText='max-width:min(86vw,350px);padding:24px;border:1px solid #e6cc86;border-radius:22px;background:#07493f;color:ivory;text-align:center;box-shadow:0 12px 48px #001c23aa;font:17px/1.5 system-ui'
+ box.setAttribute('aria-label','Recupero in corso')
+ box.innerHTML='<strong style="font: bold 23px Georgia;color:#ffe0a2">Recupero in corso…</strong><p role="status">Cerco le partite salvate. I progressi più recenti resteranno al sicuro.</p><progress aria-label="Controllo salvataggi" style="accent-color:#ffdb78"></progress>'
+ document.body.append(box)
+ if(box.showModal)box.showModal()
+ else box.open=true
+ return box
+}
+
+;(async()=>{
  const target=document.querySelector('a').href
  const mode=/^#(osm|classica|samone|colli)$/.test(location.hash)?location.hash:''
  const request=/^#read=([a-f0-9]{64})$/.exec(location.hash)
- if(!request)return location.replace(target+(['?debug','?recupera'].includes(location.search)?location.search:'')+mode)
+ const embedded=window!==top&&location.search==='?home=2'
+ if(window!==top&&!embedded)return
+ if(!request&&!embedded)return location.replace(target+(['?debug','?recupera'].includes(location.search)?location.search:'')+mode)
+ if(!embedded)recoveryPopup()
  history.replaceState(null,'','./')
  const prefix='stage.'
  try{
@@ -38,6 +52,7 @@
    if(valid.length)rows[id]=valid.sort((a,b)=>b.rev-a.rev).slice(0,2).map(x=>x.raw)
   }
   db?.close()
+  if(embedded)return parent.postMessage({site:'bau-test',rows},new URL(target).origin)
   const key=await crypto.subtle.importKey('raw',Uint8Array.from(request[1].match(/../g),s=>parseInt(s,16)),'AES-GCM',false,['encrypt'])
   const iv=crypto.getRandomValues(new Uint8Array(12))
   let bytes=new TextEncoder().encode(JSON.stringify({site:'bau-test',rows}))
@@ -47,6 +62,6 @@
   let s=String.fromCharCode(...iv)
   for(let i=0;i<encrypted.length;i+=8192)s+=String.fromCharCode(...encrypted.slice(i,i+8192))
   location.replace(target+'#return='+btoa(s))
- }catch{location.replace(target+'#return=error')}
+ }catch{if(embedded)return parent.postMessage({site:'bau-test',rows:null},new URL(target).origin);location.replace(target+'#return=error')}
 })()
 </script></html>
